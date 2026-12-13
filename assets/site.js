@@ -1,0 +1,131 @@
+const $ = selector => document.querySelector(selector);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const motion = $('.motion');
+function setPaused(paused) {
+  document.documentElement.classList.toggle('paused', paused);
+  motion.setAttribute('aria-pressed', String(paused));
+  motion.setAttribute('aria-label', paused ? 'Resume animations' : 'Pause animations');
+  motion.textContent = paused ? '▷' : 'Ⅱ';
+}
+setPaused(reduceMotion.matches);
+motion.onclick = () => setPaused(!document.documentElement.classList.contains('paused'));
+reduceMotion.addEventListener('change', e => setPaused(e.matches));
+document.querySelectorAll('.track').forEach(track => {
+  const copy = track.firstElementChild.cloneNode(true);
+  copy.setAttribute('aria-hidden','true');
+  track.append(copy);
+});
+const scene = $('.scene');
+const positions = [[5,66],[17,29],[22,18],[10,72],[84,34],[93,61],[88,57],[79,15],[96,76],[15,54],[4,39],[87,81]];
+const pixels = positions.map(([x,y], i) => {
+  const pixel = document.createElement('i');
+  pixel.style.cssText = 'left:'+x+'%;top:'+y+'%;--s:'+(3+i%5)+'px;--d:-'+i+'s';
+  $('.pixels').append(pixel);
+  return pixel;
+});
+function repel(e) {
+  if (reduceMotion.matches || document.documentElement.classList.contains('paused')) return;
+  const r = scene.getBoundingClientRect();
+  positions.forEach(([x,y], i) => {
+    const dx = r.left + r.width*x/100 - e.clientX, dy = r.top + r.height*y/100 - e.clientY;
+    const dist = Math.max(1, Math.hypot(dx,dy)), amount = Math.max(0, 1-dist/160)*25;
+    pixels[i].style.setProperty('--dx',dx/dist*amount+'px');
+    pixels[i].style.setProperty('--dy',dy/dist*amount+'px');
+  });
+}
+function settle() {
+  pixels.forEach(p => {p.style.removeProperty('--dx'); p.style.removeProperty('--dy');});
+}
+scene.onpointermove = repel;
+scene.onpointerdown = repel;
+scene.onpointerleave = settle;
+scene.onpointerup = settle;
+const projects = {
+  skin:{title:'Skincare Routine Analyzer', steps:[
+    ['Questionnaire','The Tkinter interface asks four questions, one at a time: skin type, main concern, budget and fragrance preference.'],
+    ['Filtering','Python filters the product catalogue against those answers and queues the matches. A binary search tree lets the app look up each product by name.'],
+    ['Results','A heap selects up to three products. The result includes a description and any ingredient conflicts flagged by the app. If nothing matches, the user can try different preferences.']
+  ]},
+  service:{title:'Location-Based Home Service Provider', steps:[
+    ['Client view','A client chooses a service, such as plumbing or electrical work. Flask creates a request in MySQL using the latitude and longitude saved in the client’s profile.'],
+    ['Provider view','A plumber sees pending plumbing jobs within 10 km of their saved location. They can accept a job, then mark it completed or closed from their dashboard.'],
+    ['How matching works','SQL first selects pending requests for the provider’s service. Python then uses geopy to calculate the geodesic distance between the provider and each request. Requests at or within 10 km appear on the dashboard.']
+  ]}
+};
+const dialog = $('#dialog');
+dialog.setAttribute('aria-labelledby','dialog-title');
+document.querySelectorAll('[data-project]').forEach(trigger => trigger.onclick = () => {
+  const project = projects[trigger.dataset.project];
+  $('#dialog-title').textContent = project.title;
+  const card = trigger.closest('.card');
+  $('#project-art').replaceChildren(card.querySelector('.art').cloneNode(true));
+  $('#project-summary').textContent = card.querySelector('.body > p:not(.meta)').textContent;
+  $('#project-stack').textContent = trigger.dataset.project === 'skin'
+    ? 'Python · Tkinter · heapq' : 'Flask · MySQL · geopy';
+  $('#project-source').replaceChildren(card.querySelector('.source, .pending').cloneNode(true));
+  const choices = $('#choices');
+  choices.replaceChildren();
+  project.steps.forEach(([label, description],index) => {
+    const button = document.createElement('button');
+    button.textContent = label;
+    choices.append(button);
+    button.onclick = () => {
+      Array.from(choices.children).forEach(b => b.setAttribute('aria-pressed',String(b === button)));
+      $('#description').textContent = description;
+    };
+    button.setAttribute('aria-pressed','false');
+    if (!index) button.click();
+  });
+  dialog.showModal();
+});
+document.querySelectorAll('.card').forEach(card => {
+  card.addEventListener('click', event => {
+    if (!event.target.closest('button, a, .pending') && !window.getSelection()?.toString()) {
+      card.querySelector('[data-project]').click();
+    }
+  });
+});
+$('.close').onclick = () => dialog.close();
+dialog.onclick = e => {if(e.target === dialog) dialog.close();};
+const launch = $('#launch');
+launch.onclick = () => {
+  const active = $('#screen iframe');
+  if(active) {
+    $('#screen').replaceChildren(preview);
+    $('#status').textContent = 'READY';
+    launch.textContent = 'Play a round ▸';
+    return;
+  }
+  const frame = document.createElement('iframe');
+  frame.title = 'T-Rex Run. Press Space or tap to jump.';
+  frame.src = 'assets/trex/index.html';
+  frame.onload = () => frame.focus();
+  $('#screen').replaceChildren(frame);
+  $('#status').textContent = 'GAME OPEN';
+  launch.textContent = 'Close game ×';
+};
+const preview = $('.dino');
+
+document.querySelectorAll('.tilt-area').forEach(area => {
+  // Measure the stationary wrapper so a tilted edge cannot shift the input coordinates.
+  function trackPointer(event) {
+    if (event.pointerType === 'touch' || reduceMotion.matches ||
+        document.documentElement.classList.contains('paused')) return;
+    const bounds = area.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width * 2 - 1;
+    const y = (event.clientY - bounds.top) / bounds.height * 2 - 1;
+    area.classList.add('tracking');
+    area.style.setProperty('--pitch', -y * 5 + 'deg');
+    area.style.setProperty('--yaw', x * 6 + 'deg');
+    area.style.setProperty('--pan-x', x * 4 + 'px');
+    area.style.setProperty('--pan-y', y * 3 + 'px');
+  }
+  function resetTilt() {
+    area.classList.remove('tracking');
+    for (const key of ['--pitch', '--yaw', '--pan-x', '--pan-y']) area.style.removeProperty(key);
+  }
+  area.addEventListener('pointermove', trackPointer);
+  area.addEventListener('pointerleave', resetTilt);
+  area.addEventListener('pointercancel', resetTilt);
+  window.addEventListener('blur', resetTilt);
+});

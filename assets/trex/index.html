@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T-Rex Run</title><style>*{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:purple}canvas{display:block;width:100%!important;height:auto!important;touch-action:none;image-rendering:pixelated}</style>
+<script src="p5.js"></script><script src="p5.play.js"></script><script src="sprites.js"></script></head><body><script src="sketch.js"></script><script>
+// The original sketch handles keyboard input. Add a tap control for touch screens.
+document.addEventListener('pointerdown',function(event){
+  if(event.target.tagName !== 'CANVAS') return;
+  if(gameState===PLAY && trex.y>=159) trex.velocityY=-12;
+  else if(gameState===END) reset();
+});
+window.addEventListener('keydown',function(event){if(event.code==='Space') event.preventDefault();});
+</script></body></html>
