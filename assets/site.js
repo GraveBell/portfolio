@@ -129,3 +129,52 @@ document.querySelectorAll('.tilt-area').forEach(area => {
   area.addEventListener('pointercancel', resetTilt);
   window.addEventListener('blur', resetTilt);
 });
+
+const portrait=scene.querySelector('img'), layer=document.createElement('canvas');
+const brush=layer.getContext('2d');
+if(brush){
+ scene.append(layer);layer.className='shards';layer.setAttribute('aria-hidden','true');
+  const tiles = [];
+  const columns = 20, rows = 22;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < columns; col++) {
+      const noise = Math.sin(col*41.7 + row*13.3)*137.1;
+      tiles.push({x:(col+.5)/columns-.5, y:(row+.5)/rows-.5,
+        u:col/columns, v:row/rows, depth:.2+.8*(noise-Math.floor(noise))});
+    }
+  }
+  tiles.sort((a,b) => a.depth-b.depth);
+
+ let previous=-1;
+ function paintPortrait(){
+   const progress=document.documentElement.classList.contains('paused') ? 0 : Math.max(0, Math.min(1, -scene.getBoundingClientRect().top / (scene.offsetHeight * .55)));
+   if(!portrait.naturalWidth||!portrait.offsetWidth)return;
+   const width=portrait.offsetWidth,height=portrait.offsetHeight;
+   if(width!==layer.width||height!==layer.height){layer.width=width;layer.height=height;previous=-1;}
+   Object.assign(layer.style,{left:portrait.offsetLeft+'px',top:portrait.offsetTop+'px'});
+   if(progress===previous)return;
+   previous=progress;layer.hidden=progress===0;portrait.style.opacity=progress?'0':'';
+   if(!progress)return;
+    const w = layer.width, h = layer.height;
+    const ratio = Math.min(w/portrait.naturalWidth,h/portrait.naturalHeight);
+    const dw = portrait.naturalWidth*ratio, dh = portrait.naturalHeight*ratio;
+    const angle = progress*.65;
+    brush.clearRect(0,0,w,h);
+    for (const tile of tiles) {
+      const turn = angle*(.55+tile.depth);
+      const z = -Math.sin(turn)*tile.x + progress*(tile.depth-.42);
+      const scale = 1/(1-z*.85);
+      const spread = 1+progress*.42;
+      const cx = w/2 + Math.cos(turn)*tile.x*dw*spread*scale;
+      const cy = h-dh/2 + tile.y*dh*spread*scale - progress*tile.depth*dh*.12;
+      const tw = dw/columns*scale*(1-progress*.32), th = dh/rows*scale*(1-progress*.32);
+      brush.drawImage(portrait,tile.u*portrait.naturalWidth,tile.v*portrait.naturalHeight,
+        portrait.naturalWidth/columns,portrait.naturalHeight/rows,cx-tw/2,cy-th/2,tw+.35,th+.35);
+    }
+  }
+
+ const paintNext=()=>requestAnimationFrame(paintPortrait);
+ addEventListener('scroll',paintNext,{passive:true});addEventListener('resize',paintNext);
+ motion.addEventListener('click',paintNext);reduceMotion.addEventListener('change',paintNext);
+ portrait.addEventListener('load',paintNext);paintNext();
+}
